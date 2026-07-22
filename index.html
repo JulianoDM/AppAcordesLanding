@@ -58,7 +58,6 @@
 <link rel="dns-prefetch" href="https://pagamentoseguro.laboratoriodeacordes.site">
 <link rel="dns-prefetch" href="https://connect.facebook.net">
 <link rel="dns-prefetch" href="https://www.clarity.ms">
-<link rel="dns-prefetch" href="https://cdn.utmify.com.br">
 <!-- Fontes self-hosted — elimina domínio externo fonts.googleapis.com/gstatic.com do critical path.
      NÃO pré-carregar: texto pinta no fallback size-adjusted (font-display:swap),
      fonte custom chega logo depois sem bloquear LCP. -->
@@ -1463,7 +1462,7 @@ footer {
      Todos os pixels/tags são carregados APÓS o LCP pra não bloquear
      o first paint. Dispara no 'load' event ou no primeiro scroll/click —
      o que vier primeiro. Mantém Meta Pixel PageView, Google Ads, GA4,
-     GTM, Clarity, UTMify todos funcionando, só que fora do critical path.
+     GTM e Clarity todos funcionando, só que fora do critical path.
 
      Trade-off: usuários que rejeitam/abandonam em <100ms podem não ser
      trackeados. Pra landing de venda, esse trade vale (LCP ↓ melhora conversão).
@@ -1471,7 +1470,8 @@ footer {
 <script>
 // ═══════ fbTrack — dispara evento no pixel (browser) + CAPI (servidor) ═══════
 // Mesmo event_id nos dois → Meta deduplica (não conta dobrado).
-// Purchase NÃO usa isso (é do Wiapy). Só funil: PageView/ViewContent/InitiateCheckout.
+// Purchase NÃO usa isso: a venda vem pelo webhook do GG -> WebTracker (server-side).
+// Aqui só o funil de browser: PageView/ViewContent/InitiateCheckout.
 window.fbTrack = function(eventName, customData){
   var eid;
   try { eid = (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : null; } catch(e){}
@@ -1518,8 +1518,10 @@ window.fbTrack = function(eventName, customData){
       t.src=v;s=b.getElementsByTagName(e)[0];
       s.parentNode.insertBefore(t,s);
     }(window,document,'script','https://connect.facebook.net/en_US/fbevents.js');
-    fbq('init','1483826070190499'); // Pixel 1 — App de Acordes (ABO)
-    fbq('init','2194444648037958'); // Pixel 2 — CBO LaboratorioDeAcordes
+    // Pixel unico do produto (= tenant `acordes` no WebTracker). O Purchase server-side
+    // sai do hub pra ESTE pixel; um 2o pixel aqui receberia so eventos de browser e ficaria
+    // com a venda faltando, por isso foi removido.
+    fbq('init','1483826070190499'); // App de Acordes
     window.fbTrack('PageView');
 
     // 2) Microsoft Clarity
@@ -1538,18 +1540,9 @@ window.fbTrack = function(eventName, customData){
     gtag('config', 'AW-18073574495');
     gtag('config', 'G-HY0WWK66RX');
 
-    // 4) UTMify
-    window.pixelId = "6a0937ee859b9600ed769b39"; // UTMify dedicado do App (≠ pixel UTMify do curso)
-    var utmPixel = document.createElement('script');
-    utmPixel.async = true; utmPixel.defer = true;
-    utmPixel.src = 'https://cdn.utmify.com.br/scripts/pixel/pixel.js';
-    document.head.appendChild(utmPixel);
-    var utmScript = document.createElement('script');
-    utmScript.async = true; utmScript.defer = true;
-    utmScript.src = 'https://cdn.utmify.com.br/scripts/utms/latest.js';
-    utmScript.setAttribute('data-utmify-prevent-xcod-sck','');
-    utmScript.setAttribute('data-utmify-prevent-subids','');
-    document.head.appendChild(utmScript);
+    // 4) UTMify REMOVIDA (22/07/2026) — a atribuicao de origem da venda agora e feita pelo
+    //    WebTracker proprio: o visitor_id vai no `sck` do checkout e o webhook do GG religa
+    //    a venda a jornada. Ver PROJETO.md / NOVA-OPERACAO.md no repo `webtracker`.
 
     // 5) Google Tag Manager
     (function(w,d,s,l,i){
@@ -1572,9 +1565,7 @@ window.fbTrack = function(eventName, customData){
 })();
 </script>
 <noscript><img height="1" width="1" style="display:none"
-src="https://www.facebook.com/tr?id=1483826070190499&ev=PageView&noscript=1"/>
-<img height="1" width="1" style="display:none"
-src="https://www.facebook.com/tr?id=2194444648037958&ev=PageView&noscript=1"/></noscript>
+src="https://www.facebook.com/tr?id=1483826070190499&ev=PageView&noscript=1"/></noscript>
 
 <!-- ═══════ CHECKOUT WIDGET ═══════
      Hotmart widget só é carregado SE o SITE_CONFIG.checkoutProvider = 'hotmart'.
@@ -2128,7 +2119,7 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
 
     <h3>2. Dados pessoais que coletamos</h3>
     <ul>
-      <li><strong>Dados de identificação e contato:</strong> nome e endereço de e-mail, fornecidos por você no momento da compra através da plataforma de pagamento (Wiapy).</li>
+      <li><strong>Dados de identificação e contato:</strong> nome e endereço de e-mail, fornecidos por você no momento da compra através da plataforma de pagamento (GG Checkout).</li>
       <li><strong>Dados de transação:</strong> informações sobre o pedido, status do pagamento e identificador da transação. <strong>Não coletamos nem armazenamos dados de cartão de crédito</strong> — esses dados são tratados exclusivamente pela plataforma de pagamento.</li>
       <li><strong>Dados de navegação e dispositivo:</strong> endereço IP, tipo de navegador, dispositivo e sistema operacional, páginas visitadas, tempo de permanência, origem do acesso (parâmetros UTM e identificadores de clique, como fbclid e gclid) e interações com a página, coletados automaticamente por cookies e tecnologias de rastreamento.</li>
       <li><strong>Dados de autenticação:</strong> um identificador derivado (hash) do seu e-mail e um cookie de sessão, usados para liberar e manter seu acesso ao aplicativo. Não armazenamos seu e-mail em texto puro em nossos servidores de aplicação — apenas o hash correspondente.</li>
@@ -2141,7 +2132,7 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
       <li><strong>Meta Pixel e API de Conversões (Meta Platforms):</strong> medição de conversões e otimização de anúncios no Facebook e no Instagram.</li>
       <li><strong>Google Ads, Google Analytics 4 e Google Tag Manager (Google LLC):</strong> medição de campanhas, análise de audiência e gerenciamento de tags.</li>
       <li><strong>Microsoft Clarity (Microsoft Corporation):</strong> mapas de calor e gravações anonimizadas de sessão para melhoria da página (o Clarity mascara conteúdo sensível por padrão).</li>
-      <li><strong>UTMify:</strong> atribuição da origem das vendas (de qual anúncio ou campanha veio a compra).</li>
+      <li><strong>Cookie de atribuição próprio (<code>webtracker_vid</code>):</strong> identificador anônimo, gerado no seu navegador, usado apenas para saber de qual anúncio ou campanha veio a compra. Não contém nome, e-mail nem dados de pagamento.</li>
     </ul>
 
     <h3>4. Finalidades do tratamento</h3>
@@ -2164,11 +2155,10 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
     <h3>6. Compartilhamento de dados</h3>
     <p>Compartilhamos dados apenas com operadores que viabilizam o serviço, na medida necessária:</p>
     <ul>
-      <li><strong>Wiapy</strong> — processamento de pagamento e gestão da compra;</li>
+      <li><strong>GG Checkout</strong> — processamento de pagamento e gestão da compra;</li>
       <li><strong>Meta Platforms, Inc.</strong> — pixel e API de Conversões para anúncios;</li>
       <li><strong>Google LLC</strong> — Google Ads, Analytics e Tag Manager;</li>
       <li><strong>Microsoft Corporation</strong> — Clarity (análise de comportamento);</li>
-      <li><strong>UTMify</strong> — atribuição de origem de vendas;</li>
       <li><strong>Resend</strong> — envio de e-mails transacionais (código de acesso);</li>
       <li><strong>Upstash e Vercel</strong> — infraestrutura de hospedagem e banco de dados de autenticação.</li>
     </ul>
@@ -2243,10 +2233,10 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
     <p>O descumprimento poderá resultar na <strong>revogação imediata do acesso, sem reembolso</strong>, sem prejuízo das medidas legais cabíveis.</p>
 
     <h3>6. Preço e pagamento</h3>
-    <p>O preço vigente é o exibido na página de checkout no momento da compra. O pagamento é processado pela plataforma <strong>Wiapy</strong>. A liberação do acesso ocorre após a confirmação do pagamento.</p>
+    <p>O preço vigente é o exibido na página de checkout no momento da compra. O pagamento é processado pela plataforma <strong>GG Checkout</strong>. A liberação do acesso ocorre após a confirmação do pagamento.</p>
 
     <h3>7. Direito de arrependimento e garantia</h3>
-    <p>Conforme o art. 49 do Código de Defesa do Consumidor, você dispõe de <strong>7 (sete) dias</strong>, contados da compra, para solicitar o cancelamento e o reembolso integral, sem necessidade de justificativa. A solicitação pode ser feita pela plataforma de pagamento (Wiapy) ou pelo e-mail de contato. Após a confirmação, o acesso é revogado.</p>
+    <p>Conforme o art. 49 do Código de Defesa do Consumidor, você dispõe de <strong>7 (sete) dias</strong>, contados da compra, para solicitar o cancelamento e o reembolso integral, sem necessidade de justificativa. A solicitação pode ser feita pela plataforma de pagamento (GG Checkout) ou pelo e-mail de contato. Após a confirmação, o acesso é revogado.</p>
 
     <h3>8. Entrega</h3>
     <p>Após a confirmação do pagamento, o acesso é liberado automaticamente. O aplicativo é acessado pelo link informado, mediante verificação por e-mail (OTP). O acesso é <strong>vitalício</strong> ao conteúdo disponibilizado no momento da compra, enquanto o produto e a infraestrutura estiverem em operação.</p>
@@ -2306,8 +2296,8 @@ var SITE_CONFIG = {
 
 // ═══════ CHECKOUT DINÂMICO ═══════
 // Configura todos os botões .checkout-btn baseado no SITE_CONFIG.
-// Propaga UTMs + click IDs (gclid/fbclid/etc) da URL atual pro checkout —
-// defesa contra UTMify ainda não ter carregado no momento do clique.
+// Propaga UTMs + click IDs (gclid/fbclid/etc) da URL atual pro checkout,
+// e injeta o visitor_id do WebTracker (ver appendTrackingParams abaixo).
 (function(){
   var provider = SITE_CONFIG.checkoutProvider;
   var baseUrl = SITE_CONFIG.checkoutUrls[provider];
@@ -2325,7 +2315,6 @@ var SITE_CONFIG = {
   // repassa esse campo no webhook; `wt_vid` ele dropa, fica só como redundância) → o hub
   // religa a venda à jornada (campanha/fbc/fbp/UA/IP real) e manda um Purchase enriquecido
   // pro Meta. Mesma chave de cookie que o hub usa (`webtracker_vid`).
-  // UTMify está com `data-utmify-prevent-xcod-sck`, então ela NÃO disputa o `sck`.
   var WT_KEY = 'webtracker_vid';
   function webtrackerVid(){
     try {
@@ -2366,7 +2355,7 @@ var SITE_CONFIG = {
   }
 
   // Atualiza a URL dos botões na hora do clique — pega o estado MAIS RECENTE
-  // da window.location.search (caso UTMify ou outro script tenha alterado).
+  // da window.location.search (caso algum script tenha alterado os params).
   function refreshButton(btn){
     btn.href = appendTrackingParams(baseUrl);
   }
