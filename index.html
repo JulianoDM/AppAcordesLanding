@@ -2287,12 +2287,13 @@ document.addEventListener('keydown',function(e){if(e.key==='Escape'){var o=docum
 // 'ggcheckout' = redirect nova aba (target _blank)
 var SITE_CONFIG = {
   // PRODUTO: App Gerador de Acordes (R$ 37,90 — produto avulso)
-  // checkoutProvider 'ggcheckout' = comportamento redirect/nova aba (serve pro Wiapy também)
-  checkoutProvider: 'ggcheckout',  // 'hotmart' (popup) ou 'ggcheckout' (redirect — usado pelo Wiapy)
+  // checkoutProvider 'ggcheckout' = comportamento redirect/nova aba
+  checkoutProvider: 'ggcheckout',  // 'hotmart' (popup) ou 'ggcheckout' (redirect)
   checkoutUrls: {
     hotmart: 'https://pay.hotmart.com/K102592452T?checkoutMode=2',
-    // Link oficial do checkout Wiapy do App de Acordes
-    ggcheckout: 'https://pay.wiapy.com/W4zTwKWQcJ'
+    // GG Checkout (dominio white-label). Migrado do Wiapy em 22/07/2026 — o webhook do GG
+    // alimenta o WebTracker (tenant `acordes`) com a venda -> Purchase server-side no Meta.
+    ggcheckout: 'https://pagamentoseguro.laboratoriodeacordes.site/checkout/v2/IQM6uqhSLGEWS6O2qjf2'
   },
   price: 37.90,
   oldPrice: 87,
@@ -2319,6 +2320,28 @@ var SITE_CONFIG = {
     'xcod','sck','src','ref'                                   // Hotmart/UTMify/custom
   ];
 
+  // ═══ Ponte visita↔venda (WebTracker) ═══
+  // Identificador anônimo e estável do visitante. Vai junto pro checkout em `sck` (o GG
+  // repassa esse campo no webhook; `wt_vid` ele dropa, fica só como redundância) → o hub
+  // religa a venda à jornada (campanha/fbc/fbp/UA/IP real) e manda um Purchase enriquecido
+  // pro Meta. Mesma chave de cookie que o hub usa (`webtracker_vid`).
+  // UTMify está com `data-utmify-prevent-xcod-sck`, então ela NÃO disputa o `sck`.
+  var WT_KEY = 'webtracker_vid';
+  function webtrackerVid(){
+    try {
+      var m = document.cookie.match('(^|;)\\s*' + WT_KEY + '\\s*=\\s*([^;]+)');
+      var id = m ? decodeURIComponent(m[2]) : '';
+      try { id = id || localStorage.getItem(WT_KEY) || ''; } catch(e){}
+      if(!id){
+        id = (window.crypto && crypto.randomUUID) ? crypto.randomUUID()
+           : 'vid_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2);
+        document.cookie = WT_KEY + '=' + encodeURIComponent(id) + '; path=/; max-age=31536000; SameSite=Lax';
+        try { localStorage.setItem(WT_KEY, id); } catch(e){}
+      }
+      return id;
+    } catch(e){ return ''; }
+  }
+
   function appendTrackingParams(url){
     try {
       var target = new URL(url);
@@ -2329,6 +2352,13 @@ var SITE_CONFIG = {
           target.searchParams.set(key, value);
         }
       });
+      // visitor_id por último: se a URL já trouxer um `sck` de terceiro, o nosso vence
+      // (é ele que o webhook usa pra religar a jornada).
+      var vid = webtrackerVid();
+      if(vid){
+        target.searchParams.set('sck', vid);
+        target.searchParams.set('wt_vid', vid);
+      }
       return target.toString();
     } catch(e){
       return url; // fallback seguro se URL for inválida por algum motivo
