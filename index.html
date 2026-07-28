@@ -1352,10 +1352,24 @@ footer {
     grid-template-columns: 1fr;
     text-align: center;
   }
-  .hero-left { order: 1; }
-  /* Mobile enxuto: foto e animação fora, texto + CTA pintam na hora */
+  /* hero-left vira "transparente" no grid pra dar pra intercalar a animação
+     entre o texto e o botão de compra (cada filho ganha seu próprio order) */
+  .hero-left { display: contents; }
+  .hero-badge { order: 1; }
+  .hero-h1 { order: 2; }
+  .hero-sub { order: 4; }
+  .hero-ctas { order: 5; }
+  .hero-stats { order: 6; }
+  /* Mobile enxuto: foto fora (texto + CTA pintam na hora), mas a animação do celular volta, acima do parágrafo/botão de compra */
   .hero-photo { display: none; }
-  .hero-animation { display: none; }
+  .hero-animation {
+    order: 3;
+    max-width: 320px;
+    max-height: 400px;
+    width: 100%;
+    margin: 12px auto 0;
+    justify-self: center;
+  }
   /* Sem animação de entrada no mobile: conteúdo visível imediatamente (LCP não espera JS) */
   .reveal, .reveal.vis {
     opacity: 1 !important;
@@ -1585,7 +1599,7 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
 <!-- ═══════ STICKY BAR ═══════ -->
 <nav class="topbar" aria-label="Barra de oferta">
   <span class="topbar-text">App de Acordes — R$ 37,90 + 3 bônus</span>
-  <a href="#comprar" class="topbar-btn" data-event="cta_topbar">Entrar agora</a>
+  <a href="#" class="topbar-btn checkout-btn" data-event="cta_topbar">Entrar agora</a>
 </nav>
 
 <main id="conteudo-principal">
