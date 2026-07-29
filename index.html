@@ -1482,6 +1482,73 @@ footer {
      trackeados. Pra landing de venda, esse trade vale (LCP ↓ melhora conversão).
 ═══════ -->
 <script>
+// ═══════ Ponte WebTracker (hub) — funil no /api/track ═══════
+// Espelha PageView/InitiateCheckout pro hub (tenant `acordes`) → alimenta a tabela
+// web_events e faz a "visita" aparecer no dashboard, IGUAL o snippet central do FL
+// (api/snippet.js: track('PageView') imediato). NÃO passa pelo gate de 12s do pixel:
+// o PageView dispara AGORA, senão tráfego pago que sai em <12s nunca vira visita.
+// Fire-and-forget, text/plain (CORS-safelisted → sem preflight). Nunca quebra a página.
+(function(){
+  var HUB = 'https://webtracker.flstudiointeligente.online/api/track';
+  var WT_KEY = 'webtracker_vid';
+
+  // Mesma chave/lógica do bridge do checkout (webtrackerVid) → o 1º a rodar persiste o id
+  // e o outro reusa, então sck (venda) e visitor_id (visita) batem no mesmo visitante.
+  function vid(){
+    try {
+      var m = document.cookie.match('(^|;)\\s*' + WT_KEY + '\\s*=\\s*([^;]+)');
+      var id = m ? decodeURIComponent(m[2]) : '';
+      try { id = id || localStorage.getItem(WT_KEY) || ''; } catch(e){}
+      if(!id){
+        id = (window.crypto && crypto.randomUUID) ? crypto.randomUUID()
+           : 'vid_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2);
+        document.cookie = WT_KEY + '=' + encodeURIComponent(id) + '; path=/; max-age=31536000; SameSite=Lax';
+        try { localStorage.setItem(WT_KEY, id); } catch(e){}
+      }
+      return id;
+    } catch(e){ return ''; }
+  }
+
+  function cookie(n){
+    var m = document.cookie.match('(^|;)\\s*' + n + '\\s*=\\s*([^;]+)');
+    return m ? decodeURIComponent(m[2]) : '';
+  }
+
+  window.wtHub = function(eventName, extra){
+    try {
+      var qs = new URLSearchParams(location.search);
+      var now = Math.floor(Date.now() / 1000);
+      var id = vid();
+      var body = {
+        event_name: eventName,
+        event_id: eventName + '_' + id + '_' + now + '_' + Math.random().toString(36).slice(2, 8),
+        visitor_id: id,
+        tenant: 'acordes',
+        url: location.href,
+        referrer: document.referrer || '',
+        fbp: cookie('_fbp'),
+        fbc: cookie('_fbc'),
+        ts: now
+      };
+      // utm_*/click ids da URL → o hub marca is_campaign=true e o funil do dashboard conta.
+      ['utm_source','utm_medium','utm_campaign','utm_content','utm_term','src','fbclid','gclid','ttclid','msclkid','wbraid','gbraid'].forEach(function(k){
+        var v = qs.get(k);
+        if(v) body[k] = v;
+      });
+      if(extra){ for(var ek in extra){ body[ek] = extra[ek]; } }
+      var data = JSON.stringify(body);
+      if(navigator.sendBeacon){
+        var blob = new Blob([data], { type: 'text/plain' });
+        if(navigator.sendBeacon(HUB, blob)) return;
+      }
+      fetch(HUB, { method:'POST', headers:{'Content-Type':'text/plain'}, body:data, keepalive:true }).catch(function(){});
+    } catch(e){}
+  };
+
+  // PageView IMEDIATO (não espera o pixel deferido) → alimenta o funil do dashboard.
+  window.wtHub('PageView');
+})();
+
 // ═══════ fbTrack — dispara evento no pixel (browser) + CAPI (servidor) ═══════
 // Mesmo event_id nos dois → Meta deduplica (não conta dobrado).
 // Purchase NÃO usa isso: a venda vem pelo webhook do GG -> WebTracker (server-side).
@@ -2457,6 +2524,10 @@ document.querySelectorAll('[data-event]').forEach(function(btn){
         value:37.90,
         currency:'BRL'
       });
+    }
+    // Espelha o IC pro hub (tenant `acordes`) → funil do dashboard.
+    if(window.wtHub){
+      window.wtHub('InitiateCheckout',{ value:37.90, currency:'BRL' });
     }
   });
 });
